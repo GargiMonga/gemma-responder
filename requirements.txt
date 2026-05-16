@@ -1,0 +1,17 @@
+# Gemma-Responder dependencies
+# Install with: pip install -r requirements.txt
+
+# Core inference — local Ollama client
+ollama>=0.3.0
+
+# Web server for the demo UI
+fastapi>=0.111.0
+uvicorn[standard]>=0.30.0
+python-multipart>=0.0.9   # for file uploads
+
+# Offline vector database (RAG)
+chromadb>=0.5.0
+sentence-transformers>=3.0.0   # runs fully offline after first download
+
+# Utilities
+requests>=2.31.0

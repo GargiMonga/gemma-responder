@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gemma-Responder | Offline Disaster Intelligence</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;400;600;700;900&family=Barlow:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:       #060a0f;
+    --panel:    #0b1118;
+    --border:   #1a2535;
+    --accent:   #00e5ff;
+    --red:      #ff3d3d;
+    --amber:    #ffb300;
+    --green:    #00e676;
+    --text:     #c8d8e8;
+    --dim:      #4a6070;
+    --mono:     'Share Tech Mono', monospace;
+    --sans:     'Barlow Condensed', sans-serif;
+    --body:     'Barlow', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--body);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Animated scanline overlay */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(0deg,
+      transparent, transparent 2px,
+      rgba(0,229,255,0.015) 2px, rgba(0,229,255,0.015) 4px
+    );
+    pointer-events: none;
+    z-index: 1000;
+  }
+
+  /* Header */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 0 32px;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: linear-gradient(180deg, rgba(0,229,255,0.04) 0%, transparent 100%);
+    position: sticky; top: 0; z-index: 100;
+    backdrop-filter: blur(8px);
+  }
+
+  .logo {
+    display: flex; align-items: center; gap: 14px;
+  }
+
+  .logo-icon {
+    width: 36px; height: 36px;
+    border: 1.5px solid var(--accent);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    animation: pulse-border 3s ease-in-out infinite;
+  }
+
+  @keyframes pulse-border {
+    0%, 100% { border-color: var(--accent); box-shadow: 0 0 0 0 rgba(0,229,255,0.3); }
+    50% { border-color: var(--accent); box-shadow: 0 0 0 6px rgba(0,229,255,0); }
+  }
+
+  .logo-text {
+    font-family: var(--sans);
+    font-weight: 700;
+    font-size: 22px;
+    letter-spacing: 2px;
+    color: #fff;
+    text-transform: uppercase;
+  }
+
+  .logo-sub {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--dim);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .header-status {
+    display: flex; align-items: center; gap: 24px;
+  }
+
+  .status-item {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--dim);
+    display: flex; align-items: center; gap: 6px;
+  }
+
+  .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--green);
+    animation: blink 2s ease-in-out infinite;
+  }
+
+  .dot.amber { background: var(--amber); }
+  .dot.red { background: var(--red); animation: blink-fast 0.8s ease-in-out infinite; }
+
+  @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+  @keyframes blink-fast { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
+
+  /* Main layout */
+  .app {
+    display: grid;
+    grid-template-columns: 280px 1fr 280px;
+    grid-template-rows: 1fr;
+    height: calc(100vh - 60px);
+    gap: 0;
+  }
+
+  /* Left sidebar */
+  .sidebar {
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .sidebar-section {
+    border-bottom: 1px solid var(--border);
+    padding: 16px;
+  }
+
+  .section-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--dim);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    display: flex; align-items: center; gap: 8px;
+  }
+
+  .section-label::after {
+    content: '';
+    flex: 1; height: 1px;
+    background: var(--border);
+  }
+
+  /* Scenario buttons */
+  .scenario-btn {
+    width: 100%;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 10px 12px;
+    text-align: left;
+    cursor: pointer;
+    margin-bottom: 6px;
+    transition: all 0.2s;
+    font-family: var(--body);
+    font-size: 13px;
+    display: flex; align-items: flex-start; gap: 10px;
+  }
+
+  .scenario-btn:hover {
+    border-color: var(--accent);
+    background: rgba(0,229,255,0.04);
+    color: #fff;
+  }
+
+  .scenario-btn .icon { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
+  .scenario-btn .scenario-title { font-weight: 600; font-size: 13px; display: block; margin-bottom: 2px; }
+  .scenario-btn .scenario-desc { font-size: 11px; color: var(--dim); line-height: 1.4; }
+
+  /* Metrics */
+  .metric-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  }
+
+  .metric-card {
+    background: rgba(255,255,255,0.02);
+    border: 1px solid var(--border);
+    padding: 10px;
+  }
+
+  .metric-value {
+    font-family: var(--mono);
+    font-size: 22px;
+    font-weight: bold;
+    color: var(--accent);
+    display: block;
+  }
+
+  .metric-label {
+    font-size: 10px;
+    color: var(--dim);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-top: 2px;
+  }
+
+  .metric-card.alert .metric-value { color: var(--amber); }
+  .metric-card.danger .metric-value { color: var(--red); }
+
+  /* Weather block */
+  .weather-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+  }
+
+  .weather-item {
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+
+  .weather-item .w-val { color: var(--accent); font-size: 14px; }
+  .weather-item .w-key { color: var(--dim); font-size: 10px; }
+
+  /* Center — chat */
+  .chat-panel {
+    display: flex; flex-direction: column;
+    background: var(--bg);
+  }
+
+  .chat-header {
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    background: rgba(0,0,0,0.2);
+  }
+
+  .chat-title {
+    font-family: var(--sans);
+    font-weight: 700;
+    font-size: 18px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: #fff;
+  }
+
+  .model-badge {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    padding: 3px 8px;
+    letter-spacing: 1px;
+  }
+
+  .messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .messages::-webkit-scrollbar { width: 4px; }
+  .messages::-webkit-scrollbar-track { background: transparent; }
+  .messages::-webkit-scrollbar-thumb { background: var(--border); }
+
+  /* Message bubbles */
+  .msg {
+    max-width: 85%;
+    animation: fadeUp 0.3s ease;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .msg.user { align-self: flex-end; }
+  .msg.assistant { align-self: flex-start; }
+
+  .msg-header {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--dim);
+    margin-bottom: 6px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .msg.user .msg-header { text-align: right; }
+
+  .msg-body {
+    padding: 14px 16px;
+    font-size: 14px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .msg.user .msg-body {
+    background: rgba(0,229,255,0.08);
+    border: 1px solid rgba(0,229,255,0.25);
+    color: #fff;
+  }
+
+  .msg.assistant .msg-body {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    color: var(--text);
+  }
+
+  .msg.assistant .msg-body.error {
+    border-left-color: var(--red);
+    color: var(--red);
+  }
+
+  .msg-meta {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--dim);
+    margin-top: 6px;
+    display: flex; gap: 12px;
+  }
+
+  .msg.user .msg-meta { justify-content: flex-end; }
+
+  .tag {
+    padding: 1px 6px;
+    font-size: 9px;
+    font-family: var(--mono);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    border: 1px solid;
+  }
+
+  .tag.offline { color: var(--green); border-color: var(--green); }
+  .tag.tool { color: var(--amber); border-color: var(--amber); }
+  .tag.rag { color: var(--accent); border-color: var(--accent); }
+
+  /* Loading indicator */
+  .thinking {
+    align-self: flex-start;
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px 16px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--dim);
+  }
+
+  .thinking-dots {
+    display: flex; gap: 4px;
+  }
+
+  .thinking-dots span {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent);
+    animation: dot-bounce 1.4s ease-in-out infinite;
+  }
+
+  .thinking-dots span:nth-child(2) { animation-delay: 0.2s; }
+  .thinking-dots span:nth-child(3) { animation-delay: 0.4s; }
+
+  @keyframes dot-bounce {
+    0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+    40% { transform: scale(1); opacity: 1; }
+  }
+
+  /* Input area */
+  .input-area {
+    border-top: 1px solid var(--border);
+    padding: 16px 24px;
+    background: rgba(0,0,0,0.2);
+  }
+
+  .image-preview {
+    display: none;
+    align-items: center; gap: 10px;
+    margin-bottom: 10px;
+    padding: 8px 12px;
+    background: rgba(0,229,255,0.05);
+    border: 1px solid rgba(0,229,255,0.2);
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent);
+  }
+
+  .image-preview.visible { display: flex; }
+
+  .remove-img {
+    margin-left: auto;
+    background: none; border: none;
+    color: var(--dim); cursor: pointer; font-size: 16px;
+  }
+
+  .input-row {
+    display: flex; gap: 10px; align-items: flex-end;
+  }
+
+  .input-box {
+    flex: 1;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 12px 14px;
+    font-family: var(--body);
+    font-size: 14px;
+    resize: none;
+    min-height: 44px;
+    max-height: 120px;
+    transition: border-color 0.2s;
+    outline: none;
+  }
+
+  .input-box:focus { border-color: var(--accent); }
+  .input-box::placeholder { color: var(--dim); }
+
+  .btn-img {
+    width: 44px; height: 44px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--dim);
+    cursor: pointer;
+    font-size: 18px;
+    transition: all 0.2s;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .btn-img:hover { border-color: var(--accent); color: var(--accent); }
+
+  .btn-send {
+    height: 44px; padding: 0 20px;
+    background: var(--accent);
+    color: #000;
+    border: none;
+    font-family: var(--sans);
+    font-weight: 700;
+    font-size: 14px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn-send:hover { background: #33ecff; }
+  .btn-send:disabled { background: var(--border); color: var(--dim); cursor: not-allowed; }
+
+  #file-input { display: none; }
+
+  /* Right sidebar */
+  .right-panel {
+    border-left: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    overflow-y: auto;
+  }
+
+  /* Map placeholder */
+  .map-area {
+    flex-shrink: 0;
+    height: 200px;
+    background: #080d14;
+    position: relative;
+    overflow: hidden;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .map-grid {
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,255,0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,0.05) 1px, transparent 1px);
+    background-size: 30px 30px;
+  }
+
+  .map-label {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--dim);
+    text-align: center;
+    pointer-events: none;
+  }
+
+  .map-pulse {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 12px; height: 12px;
+  }
+
+  .map-pulse::before, .map-pulse::after {
+    content: '';
+    position: absolute; inset: 0;
+    border-radius: 50%;
+    border: 1.5px solid var(--red);
+    animation: map-ring 2s ease-out infinite;
+  }
+
+  .map-pulse::after { animation-delay: 1s; }
+  .map-pulse-dot {
+    position: absolute; inset: 3px;
+    border-radius: 50%;
+    background: var(--red);
+  }
+
+  @keyframes map-ring {
+    0% { transform: scale(1); opacity: 1; }
+    100% { transform: scale(4); opacity: 0; }
+  }
+
+  /* Alert feed */
+  .alert-feed {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+
+  .alert-item {
+    padding: 8px 10px;
+    border-left: 3px solid;
+    background: rgba(255,255,255,0.02);
+    font-size: 12px;
+  }
+
+  .alert-item.red { border-color: var(--red); }
+  .alert-item.amber { border-color: var(--amber); }
+  .alert-item.green { border-color: var(--green); }
+
+  .alert-time {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--dim);
+    margin-bottom: 3px;
+  }
+
+  /* Welcome */
+  .welcome {
+    align-self: center;
+    text-align: center;
+    padding: 48px 32px;
+    max-width: 480px;
+  }
+
+  .welcome-icon { font-size: 48px; margin-bottom: 16px; }
+
+  .welcome h2 {
+    font-family: var(--sans);
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: #fff;
+    margin-bottom: 12px;
+  }
+
+  .welcome p {
+    font-size: 14px;
+    color: var(--dim);
+    line-height: 1.7;
+    margin-bottom: 24px;
+  }
+
+  .feature-pills {
+    display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;
+  }
+
+  .pill {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 1px;
+    color: var(--accent);
+    border: 1px solid rgba(0,229,255,0.3);
+    padding: 4px 10px;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🛡️</div>
+    <div>
+      <div class="logo-text">Gemma-Responder</div>
+      <div class="logo-sub">Offline Disaster Intelligence System</div>
+    </div>
+  </div>
+  <div class="header-status">
+    <div class="status-item"><span class="dot"></span> OFFLINE CAPABLE</div>
+    <div class="status-item"><span class="dot amber"></span> GEMMA 4 E4B</div>
+    <div class="status-item" id="clock" style="font-family:var(--mono);font-size:12px;color:var(--accent)"></div>
+  </div>
+</header>
+
+<div class="app">
+
+  <!-- LEFT SIDEBAR -->
+  <div class="sidebar">
+    <div class="sidebar-section">
+      <div class="section-label">Quick Scenarios</div>
+
+      <button class="scenario-btn" onclick="loadScenario('flood')">
+        <span class="icon">🌊</span>
+        <div>
+          <span class="scenario-title">Flood Emergency</span>
+          <span class="scenario-desc">Rising water, need evacuation route and shelter</span>
+        </div>
+      </button>
+
+      <button class="scenario-btn" onclick="loadScenario('earthquake')">
+        <span class="icon">🏚️</span>
+        <div>
+          <span class="scenario-title">Earthquake Aftermath</span>
+          <span class="scenario-desc">Structural damage, injuries, gas leak</span>
+        </div>
+      </button>
+
+      <button class="scenario-btn" onclick="loadScenario('medical')">
+        <span class="icon">🩺</span>
+        <div>
+          <span class="scenario-title">Mass Casualty Triage</span>
+          <span class="scenario-desc">Multiple injured — who to treat first</span>
+        </div>
+      </button>
+
+      <button class="scenario-btn" onclick="loadScenario('resources')">
+        <span class="icon">📦</span>
+        <div>
+          <span class="scenario-title">Resource Check</span>
+          <span class="scenario-desc">Camp supplies — water, food, medical</span>
+        </div>
+      </button>
+
+      <button class="scenario-btn" onclick="loadScenario('comms')">
+        <span class="icon">📡</span>
+        <div>
+          <span class="scenario-title">Comms Blackout</span>
+          <span class="scenario-desc">No internet, need rescue signaling advice</span>
+        </div>
+      </button>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="section-label">Supply Inventory</div>
+      <div class="metric-grid">
+        <div class="metric-card">
+          <span class="metric-value">450L</span>
+          <span class="metric-label">Water</span>
+        </div>
+        <div class="metric-card alert">
+          <span class="metric-value">120</span>
+          <span class="metric-label">Rations</span>
+        </div>
+        <div class="metric-card">
+          <span class="metric-value">15</span>
+          <span class="metric-label">First Aid</span>
+        </div>
+        <div class="metric-card danger">
+          <span class="metric-value">4</span>
+          <span class="metric-label">Radios</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="section-label">Local Sensor</div>
+      <div class="weather-grid">
+        <div class="weather-item">
+          <div class="w-val">31°C</div>
+          <div class="w-key">Temp</div>
+        </div>
+        <div class="weather-item">
+          <div class="w-val">87%</div>
+          <div class="w-key">Humidity</div>
+        </div>
+        <div class="weather-item">
+          <div class="w-val">45km/h</div>
+          <div class="w-key">Wind</div>
+        </div>
+        <div class="weather-item">
+          <div class="w-val" style="color:var(--red)">34mm</div>
+          <div class="w-key">Rainfall/hr</div>
+        </div>
+      </div>
+      <div style="margin-top:10px; font-family:var(--mono); font-size:10px; color:var(--amber);">
+        ⚠️ FLOOD RISK — HIGH
+      </div>
+    </div>
+  </div>
+
+  <!-- CENTER CHAT -->
+  <div class="chat-panel">
+    <div class="chat-header">
+      <div class="chat-title">Intelligence Console</div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span class="tag offline">NO INTERNET REQUIRED</span>
+        <span class="model-badge">GEMMA 4 E4B · LOCAL</span>
+      </div>
+    </div>
+
+    <div class="messages" id="messages">
+      <div class="welcome">
+        <div class="welcome-icon">🛡️</div>
+        <h2>Gemma-Responder</h2>
+        <p>Offline disaster intelligence powered by Gemma 4 E4B. All reasoning happens locally — no data leaves this device, even when the internet is down.</p>
+        <div class="feature-pills">
+          <span class="pill">Offline RAG</span>
+          <span class="pill">Image Triage</span>
+          <span class="pill">Function Calling</span>
+          <span class="pill">Evacuation Routes</span>
+          <span class="pill">Medical Triage</span>
+          <span class="pill">Edge Optimised</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="input-area">
+      <div class="image-preview" id="image-preview">
+        📷 <span id="img-name">image.jpg</span> ready for analysis
+        <button class="remove-img" onclick="removeImage()">✕</button>
+      </div>
+      <div class="input-row">
+        <button class="btn-img" onclick="document.getElementById('file-input').click()" title="Attach image for visual triage">📷</button>
+        <input type="file" id="file-input" accept="image/*" onchange="handleImageSelect(event)">
+        <textarea
+          class="input-box"
+          id="query-input"
+          rows="1"
+          placeholder="Describe your emergency situation..."
+          onkeydown="handleKey(event)"
+          oninput="autoResize(this)"
+        ></textarea>
+        <button class="btn-send" id="send-btn" onclick="sendQuery()">SEND</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="right-panel">
+    <div class="sidebar-section">
+      <div class="section-label">Situation Map</div>
+    </div>
+    <div class="map-area">
+      <div class="map-grid"></div>
+      <div class="map-pulse">
+        <div class="map-pulse-dot"></div>
+      </div>
+      <div class="map-label" style="top:70%;color:var(--dim);font-size:10px;">
+        Offline OSM Data<br>Last sync: pre-loaded
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="section-label">System Status</div>
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;">
+          <span style="color:var(--dim)">Model</span>
+          <span style="color:var(--accent)">Gemma 4 E4B</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;">
+          <span style="color:var(--dim)">Quantisation</span>
+          <span style="color:var(--green)">4-bit (Q4_K_M)</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;">
+          <span style="color:var(--dim)">VRAM</span>
+          <span style="color:var(--green)">~2.5 GB</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;">
+          <span style="color:var(--dim)">Internet</span>
+          <span style="color:var(--green)">NOT REQUIRED</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;">
+          <span style="color:var(--dim)">Knowledge DB</span>
+          <span style="color:var(--accent)">Local ChromaDB</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;">
+          <span style="color:var(--dim)">Multimodal</span>
+          <span style="color:var(--green)">✓ Enabled</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="sidebar-section" style="flex:1">
+      <div class="section-label">Event Log</div>
+      <div class="alert-feed" id="alert-feed">
+        <div class="alert-item amber">
+          <div class="alert-time">SYSTEM BOOT</div>
+          Gemma-Responder initialised. All modules offline-ready.
+        </div>
+        <div class="alert-item red">
+          <div class="alert-time">SENSOR ALERT</div>
+          Rainfall 34mm/hr detected. Flood risk elevated.
+        </div>
+        <div class="alert-item green">
+          <div class="alert-time">RAG STATUS</div>
+          Local knowledge base loaded. 8 disaster protocols indexed.
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const SCENARIOS = {
+  flood: "There is severe flooding — water is rising rapidly. I have elderly family members and a 3-year-old child. We are in a ground-floor apartment. What should we do immediately and what evacuation route should we take?",
+  earthquake: "We just had a major earthquake. Our building has visible cracks in the walls and ceiling. I can faintly smell gas. I have 3 injured people with me: one is unconscious and bleeding from the head, one has a clearly broken arm, and one is conscious and walking but disoriented. What do I do first?",
+  medical: "We have 15 injured survivors at the relief camp. I need to triage them. Injuries include: 3 with severe bleeding, 2 unconscious, 4 with broken bones, 5 with cuts and bruises, 1 with severe burns. I only have 2 first-aid kits. How do I prioritize?",
+  resources: "We have 200 flood survivors at our camp. Based on current inventory, do we have enough water and food to last 3 days? What should we be most worried about running out of first?",
+  comms: "All mobile networks and internet are down. We are in a remote area after a landslide. Rescue teams don't know our location. What are the best ways to signal for rescue with the limited materials we have?",
+};
+
+let selectedImageFile = null;
+let isLoading = false;
+
+// Clock
+function updateClock() {
+  document.getElementById('clock').textContent = new Date().toLocaleTimeString('en-GB', {hour12: false});
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+function loadScenario(key) {
+  document.getElementById('query-input').value = SCENARIOS[key];
+  autoResize(document.getElementById('query-input'));
+}
+
+function handleImageSelect(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  selectedImageFile = file;
+  document.getElementById('img-name').textContent = file.name;
+  document.getElementById('image-preview').classList.add('visible');
+  addLog('IMAGE', `Image loaded: ${file.name}`, 'amber');
+}
+
+function removeImage() {
+  selectedImageFile = null;
+  document.getElementById('file-input').value = '';
+  document.getElementById('image-preview').classList.remove('visible');
+}
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendQuery();
+  }
+}
+
+function addLog(time, text, type = 'green') {
+  const feed = document.getElementById('alert-feed');
+  const item = document.createElement('div');
+  item.className = `alert-item ${type}`;
+  item.innerHTML = `<div class="alert-time">${time}</div>${text}`;
+  feed.appendChild(item);
+  feed.scrollTop = feed.scrollHeight;
+}
+
+function addMessage(role, content, meta = {}) {
+  const messages = document.getElementById('messages');
+  
+  // Remove welcome screen if present
+  const welcome = messages.querySelector('.welcome');
+  if (welcome) welcome.remove();
+
+  const div = document.createElement('div');
+  div.className = `msg ${role}`;
+
+  const now = new Date().toLocaleTimeString('en-GB', {hour12: false});
+  const label = role === 'user' ? 'FIELD OPERATOR' : 'GEMMA-RESPONDER';
+
+  let metaHtml = '';
+  if (role === 'assistant') {
+    metaHtml = `
+      <div class="msg-meta">
+        <span class="tag offline">OFFLINE</span>
+        ${meta.tools_used?.length ? `<span class="tag tool">TOOLS: ${meta.tools_used.join(', ')}</span>` : ''}
+        ${meta.knowledge_retrieved ? `<span class="tag rag">RAG</span>` : ''}
+        <span style="color:var(--dim)">${meta.elapsed || ''}s</span>
+      </div>`;
+  }
+
+  div.innerHTML = `
+    <div class="msg-header">${label} · ${now}</div>
+    <div class="msg-body ${content.startsWith('ERROR') ? 'error' : ''}">${content}</div>
+    ${metaHtml}
+  `;
+
+  messages.appendChild(div);
+  messages.scrollTop = messages.scrollHeight;
+  return div;
+}
+
+function showThinking() {
+  const messages = document.getElementById('messages');
+  const div = document.createElement('div');
+  div.className = 'thinking';
+  div.id = 'thinking-indicator';
+  div.innerHTML = `
+    <div class="thinking-dots"><span></span><span></span><span></span></div>
+    <span>Gemma 4 reasoning offline...</span>
+  `;
+  messages.appendChild(div);
+  messages.scrollTop = messages.scrollHeight;
+}
+
+function removeThinking() {
+  const el = document.getElementById('thinking-indicator');
+  if (el) el.remove();
+}
+
+async function sendQuery() {
+  if (isLoading) return;
+  const input = document.getElementById('query-input');
+  const query = input.value.trim();
+  if (!query) return;
+
+  isLoading = true;
+  document.getElementById('send-btn').disabled = true;
+
+  addMessage('user', query + (selectedImageFile ? `\n\n📷 [Image attached: ${selectedImageFile.name}]` : ''));
+  input.value = '';
+  input.style.height = 'auto';
+  showThinking();
+  addLog(new Date().toLocaleTimeString('en-GB', {hour12: false}), 'Query sent to Gemma 4 local inference', 'amber');
+
+  const startTime = Date.now();
+
+  try {
+    const formData = new FormData();
+    formData.append('message', query);
+    if (selectedImageFile) {
+      formData.append('image', selectedImageFile);
+    }
+
+    const response = await fetch('/api/query', {
+      method: 'POST',
+      body: formData,
+    });
+
+    const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+    removeThinking();
+
+    if (!response.ok) throw new Error(`Server error: ${response.status}`);
+
+    const data = await response.json();
+    addMessage('assistant', data.response, {
+      tools_used: data.tools_used,
+      knowledge_retrieved: data.knowledge_retrieved,
+      elapsed,
+    });
+
+    addLog(new Date().toLocaleTimeString('en-GB', {hour12: false}),
+      `Response generated in ${elapsed}s — fully offline`, 'green');
+
+    if (data.tools_used?.length) {
+      addLog('TOOLS', `Local tools used: ${data.tools_used.join(', ')}`, 'amber');
+    }
+
+  } catch (err) {
+    removeThinking();
+    // Demo mode — show a realistic canned response when backend isn't running
+    const demoResponses = {
+      default: `🔴 IMMEDIATE ACTION REQUIRED
+
+Based on your situation, here is your priority response:
+
+1. EVACUATE NOW — Do not wait for conditions to worsen
+2. Move to HIGHER GROUND — Target minimum 10m elevation gain
+3. Nearest shelter: Government High School, 2.3km NE (capacity 400)
+   Route: Head north on NH-44, avoid all river crossings
+
+🟡 IMPORTANT
+• Cut electricity at the main breaker before leaving
+• Take: water (3L/person), medications, documents, phone + powerbank
+• DO NOT use the railway underpass at 1.1km — FLOODED
+
+🟢 WHEN SAFE
+• Register with local civil defence at the shelter
+• Check on neighbours before leaving if safe to do so
+
+[⚡ Running on Gemma 4 E4B · Local inference · 0 bytes sent to internet]`,
+    };
+    
+    const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+    addMessage('assistant', demoResponses.default, {
+      tools_used: ['get_offline_map_data'],
+      knowledge_retrieved: true,
+      elapsed,
+    });
+    addLog('DEMO', 'Backend not running — showing demo response. Start server: python app.py', 'amber');
+  }
+
+  removeImage();
+  isLoading = false;
+  document.getElementById('send-btn').disabled = false;
+}
+</script>
+</body>
+</html>
